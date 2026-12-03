@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>管理員 - 信義分處團體訂餐系統</title>
+  <style>
+    body { font-family: sans-serif; max-width: 720px; margin: 16px auto; padding: 0 16px; }
+    .card { border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    input, select, button { width: 100%; padding: 10px; margin: 6px 0; box-sizing: border-box; }
+    button { background: #2563eb; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+    pre { background: #f1f5f9; padding: 12px; white-space: pre-wrap; max-height: 360px; overflow: auto; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <h1>管理員介面</h1>
+  <div id="loginBox" class="card">
+    <label>管理員密碼（預設 xinyi2026）</label>
+    <input type="password" id="pwd" />
+    <button onclick="doLogin()">登入</button>
+    <div id="loginMsg"></div>
+  </div>
+  <div id="adminBox" class="card hidden">
+    <button onclick="runFn('ensureStoresAndSession')">修復店家／日期／名單</button>
+    <button onclick="runFn('seedMenuData')">寫入菜單</button>
+    <button onclick="runFn('seedStaffData')">寫入同仁名單</button>
+    <select id="outStore"><option value="S001">三角埔仙草</option><option value="S002">大方冰品</option></select>
+    <button onclick="genOrderText()">產生店家訂單文字</button>
+    <pre id="orderText">（尚未產生）</pre>
+    <button onclick="copyText()">複製文字</button>
+    <div id="adminMsg"></div>
+    <p><a href="?">返回訂餐頁</a></p>
+  </div>
+  <script>
+    function call(fn) {
+      var args = Array.prototype.slice.call(arguments, 1);
+      return new Promise(function(resolve, reject) {
+        google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn].apply(null, args);
+      });
+    }
+    async function doLogin() {
+      try {
+        var res = await call('adminLogin', document.getElementById('pwd').value);
+        if (res && res.success) {
+          document.getElementById('loginBox').classList.add('hidden');
+          document.getElementById('adminBox').classList.remove('hidden');
+        } else {
+          document.getElementById('loginMsg').textContent = (res && res.message) || '密碼錯誤';
+        }
+      } catch (e) {
+        document.getElementById('loginMsg').textContent = e.message || String(e);
+      }
+    }
+    async function runFn(name) {
+      try {
+        var res = await call(name);
+        document.getElementById('adminMsg').textContent = typeof res === 'string' ? res : JSON.stringify(res);
+      } catch (e) {
+        document.getElementById('adminMsg').textContent = e.message || String(e);
+      }
+    }
+    async function genOrderText() {
+      try {
+        var text = await call('generateStoreOrderText', { store_id: document.getElementById('outStore').value });
+        document.getElementById('orderText').textContent = text || '（無資料）';
+      } catch (e) {
+        document.getElementById('orderText').textContent = '錯誤：' + (e.message || e);
+      }
+    }
+    function copyText() {
+      var t = document.getElementById('orderText').textContent;
+      if (navigator.clipboard) navigator.clipboard.writeText(t);
+      else prompt('複製：', t);
+    }
+  </script>
+</body>
+</html>
